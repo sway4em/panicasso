@@ -1,9 +1,16 @@
 import { Redis } from "@upstash/redis";
 import type { GameState, DrawingSet } from "./types";
 
-// Upstash Redis client. On Vercel these env vars are provided automatically
-// when you add the Upstash integration from the Marketplace.
-export const redis = Redis.fromEnv();
+// Upstash Redis client. The Vercel Upstash integration injects these as
+// KV_REST_API_URL / KV_REST_API_TOKEN; fall back to the classic UPSTASH_*
+// names for local dev.
+export const redis = new Redis({
+  url: process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "",
+  token:
+    process.env.KV_REST_API_TOKEN ||
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    "",
+});
 
 const TTL_SECONDS = 60 * 60 * 6; // games expire after 6 hours
 
