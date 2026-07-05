@@ -8,6 +8,12 @@ import Canvas, { CanvasHandle } from "./Canvas";
 
 const ITEM_COUNT = 16;
 
+// Each player gets a fixed crayon color for identity across the game.
+const SLOT_COLOR: Record<PlayerSlot, string> = {
+  A: "var(--cobalt)",
+  B: "var(--vermilion)",
+};
+
 export default function Game({
   code,
   slot,
@@ -45,9 +51,9 @@ export default function Game({
   const isDrawer = state.drawer === slot;
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-indigo-50 to-white text-gray-900">
+    <div className="min-h-dvh">
       <TopBar state={state} slot={slot} code={code} />
-      <div className="max-w-md mx-auto px-4 pb-10">
+      <div className="max-w-md mx-auto px-4 pb-16">
         {state.phase === "lobby" && (
           <Lobby state={state} slot={slot} send={send} />
         )}
@@ -58,16 +64,9 @@ export default function Game({
           <Drawing state={state} isDrawer={isDrawer} send={send} />
         )}
         {state.phase === "guessing" && (
-          <Guessing
-            state={state}
-            code={code}
-            isDrawer={isDrawer}
-            send={send}
-          />
+          <Guessing state={state} code={code} isDrawer={isDrawer} send={send} />
         )}
-        {state.phase === "roundEnd" && (
-          <RoundEnd state={state} send={send} />
-        )}
+        {state.phase === "roundEnd" && <RoundEnd state={state} send={send} />}
         {state.phase === "gameOver" && (
           <GameOver state={state} slot={slot} send={send} />
         )}
@@ -88,20 +87,27 @@ function TopBar({
   code: string;
 }) {
   return (
-    <div className="max-w-md mx-auto px-4 pt-4 flex items-center justify-between text-sm">
-      <span className="font-mono font-bold text-indigo-700 bg-indigo-100 px-2 py-1 rounded-lg">
-        {code}
-      </span>
-      <div className="flex items-center gap-3">
+    <div className="max-w-md mx-auto px-4 pt-4 pb-3 flex items-center justify-between gap-2">
+      <div className="sticker-flat bg-ink px-3 py-1.5 flex items-center gap-2">
+        <span className="font-body font-bold text-paper/60 text-[10px] uppercase tracking-widest">
+          Room
+        </span>
+        <span className="font-mono font-bold text-sunflower text-lg tracking-widest leading-none">
+          {code}
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
         <ScorePill
           label={state.players.A?.name || "P1"}
           score={state.scores.A}
+          color={SLOT_COLOR.A}
           active={state.drawer === "A" && state.phase !== "lobby"}
           you={slot === "A"}
         />
         <ScorePill
           label={state.players.B?.name || "P2"}
           score={state.scores.B}
+          color={SLOT_COLOR.B}
           active={state.drawer === "B" && state.phase !== "lobby"}
           you={slot === "B"}
         />
@@ -113,25 +119,50 @@ function TopBar({
 function ScorePill({
   label,
   score,
+  color,
   active,
   you,
 }: {
   label: string;
   score: number;
+  color: string;
   active: boolean;
   you: boolean;
 }) {
   return (
     <div
-      className={`px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
-        active ? "bg-indigo-600 text-white" : "bg-white text-gray-600 border border-gray-200"
-      }`}
+      className="sticker-flat px-2 py-1 flex items-center gap-1.5 text-white"
+      style={{ background: active ? color : "#fff", color: active ? "#fff" : "var(--ink)" }}
     >
-      <span className="max-w-16 truncate">
+      {active && <span className="text-xs">✏️</span>}
+      <span className="font-body font-extrabold text-xs max-w-14 truncate">
         {label}
         {you ? " (you)" : ""}
       </span>
-      <span className="font-mono">{score}</span>
+      <span className="font-mono font-bold text-sm">{score}</span>
+    </div>
+  );
+}
+
+function Panel({
+  children,
+  className = "",
+  tilt,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  tilt?: "l" | "r";
+}) {
+  const t = tilt === "l" ? "tilt-l" : tilt === "r" ? "tilt-r" : "";
+  return (
+    <div className={`sticker p-5 ${t} ${className}`}>{children}</div>
+  );
+}
+
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="font-display text-ink/45 text-xs uppercase tracking-[0.15em]">
+      {children}
     </div>
   );
 }
@@ -150,50 +181,55 @@ function Lobby({
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="mt-8 flex flex-col gap-6">
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-        <h2 className="font-bold text-lg mb-3 text-gray-900">Players</h2>
-        <PlayerRow name={state.players.A?.name} label="Player 1 (host)" />
-        <PlayerRow name={state.players.B?.name} label="Player 2" />
+    <div className="mt-4 flex flex-col gap-5">
+      <Panel tilt="l">
+        <Eyebrow>Who&apos;s playing</Eyebrow>
+        <div className="mt-3 flex flex-col gap-2">
+          <PlayerRow name={state.players.A?.name} tag="Host" color={SLOT_COLOR.A} />
+          <PlayerRow name={state.players.B?.name} tag="Rival" color={SLOT_COLOR.B} />
+        </div>
         {!bothHere && (
-          <p className="mt-3 text-sm text-gray-500">
-            Share code <span className="font-mono font-bold">{state.code}</span>{" "}
-            with your partner so they can join.
+          <p className="mt-4 font-body font-bold text-ink/70 text-sm">
+            Text your rival the code{" "}
+            <span className="font-mono font-bold text-cobalt text-base">
+              {state.code}
+            </span>{" "}
+            so they can hop in.
           </p>
         )}
-      </div>
+      </Panel>
 
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-        <h2 className="font-bold text-lg mb-1 text-gray-900">
-          Seconds per drawing
-        </h2>
-        <p className="text-xs text-gray-500 mb-3">
-          Lower = more chaos. 2-5s is brutal and fun.
-        </p>
-        <div className="flex items-center gap-3">
-          <input
-            type="range"
-            min={1}
-            max={30}
-            value={state.secondsPerItem}
-            disabled={!isHost}
-            onChange={(e) =>
-              send("config", { secondsPerItem: Number(e.target.value) })
-            }
-            className="flex-1 accent-indigo-600"
-          />
-          <span className="font-mono font-bold text-indigo-700 w-14 text-right">
+      <Panel tilt="r">
+        <Eyebrow>The clock</Eyebrow>
+        <div className="mt-1 flex items-end justify-between">
+          <p className="font-display text-2xl text-ink">Seconds per drawing</p>
+          <span className="font-mono font-bold text-3xl text-vermilion leading-none">
             {state.secondsPerItem}s
           </span>
         </div>
-      </div>
+        <p className="font-body font-bold text-ink/55 text-sm mt-1 mb-3">
+          Lower is meaner. 2–5s turns everyone into a Panicasso.
+        </p>
+        <input
+          type="range"
+          min={1}
+          max={30}
+          value={state.secondsPerItem}
+          disabled={!isHost}
+          onChange={(e) => send("config", { secondsPerItem: Number(e.target.value) })}
+          className="w-full accent-vermilion h-3"
+        />
+      </Panel>
 
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-sm text-gray-600">
-        <p className="font-semibold text-gray-900 mb-1">How a round works</p>
-        Each player secretly builds the <b>16 objects</b> for the other to draw
-        — so you never draw a list you&apos;ve seen. Player 1 draws first, so
-        Player 2 writes their list first.
-      </div>
+      <Panel className="bg-sunflower">
+        <Eyebrow>How a round runs</Eyebrow>
+        <ol className="mt-3 flex flex-col gap-2 font-body font-bold text-ink text-sm">
+          <Step n={1}>Your rival secretly picks the 16 objects you&apos;ll draw.</Step>
+          <Step n={2}>Draw all 16 before the clock runs dry each time.</Step>
+          <Step n={3}>They name an object — you tap the scribble that matches.</Step>
+          <Step n={4}>Swap roles. Most correct guesses wins.</Step>
+        </ol>
+      </Panel>
 
       {isHost ? (
         <button
@@ -206,34 +242,60 @@ function Lobby({
               setBusy(false);
             }
           }}
-          className="w-full rounded-xl bg-indigo-600 text-white py-4 text-lg font-bold active:scale-95 transition disabled:opacity-40"
+          className="btn w-full bg-mint py-4 text-2xl"
         >
-          {bothHere ? "Start game" : "Waiting for player 2..."}
+          {bothHere ? "Let's go" : "Waiting for your rival…"}
         </button>
       ) : (
-        <p className="text-center text-gray-500">
-          Waiting for the host to start...
+        <p className="text-center font-display text-lg text-ink/60 wobble">
+          Waiting for the host to start…
         </p>
       )}
     </div>
   );
 }
 
-function PlayerRow({ name, label }: { name?: string; label: string }) {
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
-      <span className="text-gray-500 text-sm">{label}</span>
+    <li className="flex gap-2.5 items-start">
+      <span className="font-mono font-bold shrink-0 w-6 h-6 grid place-items-center rounded-full border-[2.5px] border-ink bg-white text-xs">
+        {n}
+      </span>
+      <span className="pt-0.5">{children}</span>
+    </li>
+  );
+}
+
+function PlayerRow({
+  name,
+  tag,
+  color,
+}: {
+  name?: string;
+  tag: string;
+  color: string;
+}) {
+  return (
+    <div className="flex items-center justify-between sticker-flat px-3 py-2">
+      <div className="flex items-center gap-2.5">
+        <span
+          className="w-4 h-4 rounded-full border-[2.5px] border-ink"
+          style={{ background: name ? color : "#fff" }}
+        />
+        <span className="font-body font-extrabold uppercase text-[10px] tracking-widest text-ink/50">
+          {tag}
+        </span>
+      </div>
       {name ? (
-        <span className="font-semibold text-gray-900">{name}</span>
+        <span className="font-display text-lg text-ink truncate max-w-40">{name}</span>
       ) : (
-        <span className="text-gray-300 text-sm italic">empty</span>
+        <span className="font-body font-bold text-ink/30 text-sm">empty seat</span>
       )}
     </div>
   );
 }
 
-// The non-drawer composes the 16 items the drawer must draw. They can type
-// their own or load one of the predefined template lists as a starting point.
+// The non-drawer composes the 16 items the drawer must draw.
 function Compose({
   state,
   isDrawer,
@@ -243,7 +305,7 @@ function Compose({
   isDrawer: boolean;
   send: SendFn;
 }) {
-  const drawerName = state.players[state.drawer]?.name || "your opponent";
+  const drawerName = state.players[state.drawer]?.name || "your rival";
   const [items, setItems] = useState<string[]>(() =>
     Array.from({ length: ITEM_COUNT }, () => "")
   );
@@ -253,9 +315,11 @@ function Compose({
   if (isDrawer) {
     return (
       <Waiting
-        title="Your list is being written"
-        subtitle="Your opponent is choosing the 16 objects you'll have to draw."
-        emoji="📝"
+        title="Your list is being cooked up"
+        subtitle={`${state.players[
+          state.drawer === "A" ? "B" : "A"
+        ]?.name || "Your rival"} is choosing 16 objects for you to draw. Stretch those fingers.`}
+        emoji="🕵️"
       />
     );
   }
@@ -271,44 +335,46 @@ function Compose({
     });
   }
 
-  function loadTemplate(templateItems: string[]) {
-    setItems(templateItems.slice(0, ITEM_COUNT));
-    setShowTemplates(false);
-  }
-
   return (
     <div className="mt-4 flex flex-col gap-4">
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-center">
-        <div className="text-xs uppercase tracking-wide text-gray-400">
-          Build the list for
+      <Panel tilt="l" className="text-center">
+        <Eyebrow>Build the list for</Eyebrow>
+        <div
+          className="font-display text-4xl mt-1"
+          style={{ color: SLOT_COLOR[state.drawer] }}
+        >
+          {drawerName}
         </div>
-        <div className="text-2xl font-black text-indigo-700">{drawerName}</div>
-        <p className="text-xs text-gray-500 mt-1">
-          Pick 16 similar objects so quick sketches are hard to tell apart.
+        <p className="font-body font-bold text-ink/60 text-sm mt-2">
+          Pick 16 things that look alike, so a rushed doodle is impossible to
+          tell apart. That&apos;s the whole trap.
         </p>
-      </div>
+      </Panel>
 
       <button
         onClick={() => setShowTemplates((s) => !s)}
-        className="rounded-xl bg-white border border-gray-300 text-gray-800 py-3 font-semibold active:scale-95 transition"
+        className="btn bg-grape text-white py-3 text-lg"
       >
-        {showTemplates ? "Hide templates" : "Load a template list"}
+        {showTemplates ? "Hide starter packs" : "Steal a starter pack"}
       </button>
 
       {showTemplates && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5 pop-in">
           {MODES.map((m) => (
             <button
               key={m.id}
-              onClick={() => loadTemplate(m.items)}
-              className="text-left rounded-xl p-3 border border-gray-200 bg-white active:scale-95 transition"
+              onClick={() => {
+                setItems(m.items.slice(0, ITEM_COUNT));
+                setShowTemplates(false);
+              }}
+              className="sticker-flat bg-white text-left p-3 active:translate-y-0.5 transition-transform"
             >
-              <div className="text-xl">{m.emoji}</div>
-              <div className="font-semibold text-sm text-gray-900">
+              <div className="text-2xl leading-none">{m.emoji}</div>
+              <div className="font-display text-base text-ink mt-1 leading-tight">
                 {m.name}
               </div>
-              <div className="text-[11px] text-gray-400 truncate">
-                {m.items.slice(0, 3).join(", ")}...
+              <div className="font-body font-semibold text-[11px] text-ink/45 truncate">
+                {m.items.slice(0, 3).join(", ")}…
               </div>
             </button>
           ))}
@@ -316,20 +382,27 @@ function Compose({
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        {items.map((val, i) => (
-          <div key={i} className="flex items-center gap-1">
-            <span className="text-xs text-gray-300 w-5 text-right font-mono">
-              {i + 1}
-            </span>
-            <input
-              value={val}
-              onChange={(e) => setAt(i, e.target.value)}
-              placeholder="object"
-              maxLength={40}
-              className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            />
-          </div>
-        ))}
+        {items.map((val, i) => {
+          const done = val.trim().length > 0;
+          return (
+            <div
+              key={i}
+              className="flex items-center gap-1.5 field px-2 py-1.5"
+              style={done ? { borderColor: "var(--mint)" } : undefined}
+            >
+              <span className="font-mono font-bold text-xs text-ink/35 w-5 text-right">
+                {i + 1}
+              </span>
+              <input
+                value={val}
+                onChange={(e) => setAt(i, e.target.value)}
+                placeholder="object"
+                maxLength={40}
+                className="w-full bg-transparent outline-none font-body font-bold text-sm text-ink placeholder:text-ink/30 placeholder:font-semibold"
+              />
+            </div>
+          );
+        })}
       </div>
 
       <button
@@ -342,9 +415,9 @@ function Compose({
             setBusy(false);
           }
         }}
-        className="w-full rounded-xl bg-indigo-600 text-white py-4 text-lg font-bold active:scale-95 transition disabled:opacity-40"
+        className="btn w-full bg-mint py-4 text-xl"
       >
-        {ready ? "Send list & start their turn" : `Fill all 16 (${filled}/16)`}
+        {ready ? "Send it — start their turn" : `Fill all 16 (${filled}/16)`}
       </button>
     </div>
   );
@@ -360,7 +433,7 @@ function Drawing({
   send: SendFn;
 }) {
   const total = state.drawOrder.length;
-  const idx = state.drawnCount; // current item to draw (0-indexed)
+  const idx = state.drawnCount;
   const canvasRef = useRef<CanvasHandle>(null);
   const [timeLeft, setTimeLeft] = useState(state.secondsPerItem);
   const [submitting, setSubmitting] = useState(false);
@@ -381,7 +454,6 @@ function Drawing({
     }
   }, [send, currentItemIndex]);
 
-  // Countdown timer per item. Resets whenever we move to a new item.
   useEffect(() => {
     if (!isDrawer) return;
     setTimeLeft(state.secondsPerItem);
@@ -402,57 +474,65 @@ function Drawing({
   if (!isDrawer) {
     return (
       <Waiting
-        title="Opponent is drawing"
-        subtitle={`${state.drawnCount} / ${total} drawn`}
+        title="They're drawing furiously"
+        subtitle={`${state.drawnCount} of ${total} scribbles done. No peeking allowed anyway.`}
         emoji="✏️"
       />
     );
   }
 
-  const pct = Math.max(0, Math.min(100, (timeLeft / state.secondsPerItem) * 100));
+  const frac = timeLeft / state.secondsPerItem;
+  const pct = Math.max(0, Math.min(100, frac * 100));
+  // Signature: bar + number shift mint -> sunflower -> vermilion and shake.
+  const barColor =
+    frac > 0.5 ? "var(--mint)" : frac > 0.25 ? "var(--sunflower)" : "var(--vermilion)";
+  const panicking = frac <= 0.25;
 
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-gray-500">
-          Drawing {idx + 1} of {total}
+      <div className="flex items-center justify-between px-1">
+        <span className="font-display text-ink/60 text-sm">
+          Drawing {idx + 1} / {total}
         </span>
-        <span className="font-mono font-bold text-indigo-700">
+        <span
+          className={`font-mono font-bold text-3xl leading-none ${panicking ? "panicking" : ""}`}
+          style={{ color: barColor }}
+        >
           {timeLeft.toFixed(1)}s
         </span>
       </div>
 
-      <div className="h-2 w-full bg-gray-200 rounded-full overflow-hidden">
+      <div className="h-4 w-full rounded-full border-[3px] border-ink bg-white overflow-hidden">
         <div
-          className="h-full bg-indigo-600 transition-[width] duration-100 ease-linear"
-          style={{ width: `${pct}%` }}
+          className="h-full transition-[width] duration-100 ease-linear"
+          style={{ width: `${pct}%`, background: barColor }}
         />
       </div>
 
-      <div className="text-center py-3">
-        <div className="text-xs uppercase tracking-wide text-gray-400">
-          Draw this
-        </div>
-        <div className="text-3xl font-black text-gray-900 capitalize">
+      <div className="sticker py-4 text-center" style={{ background: "#fff" }}>
+        <Eyebrow>Draw this — fast</Eyebrow>
+        <div className="font-display text-4xl text-ink capitalize mt-1 leading-tight">
           {state.items[currentItemIndex]}
         </div>
       </div>
 
-      <Canvas ref={canvasRef} disabled={submitting} />
+      <div className={panicking ? "panicking" : ""}>
+        <Canvas ref={canvasRef} disabled={submitting} />
+      </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2.5">
         <button
           onClick={() => canvasRef.current?.clear()}
-          className="rounded-xl bg-white border border-gray-300 text-gray-700 px-4 py-3 font-semibold active:scale-95 transition"
+          className="btn bg-white px-5 py-3 text-lg"
         >
           Clear
         </button>
         <button
           onClick={submit}
           disabled={submitting}
-          className="flex-1 rounded-xl bg-indigo-600 text-white py-3 font-bold active:scale-95 transition disabled:opacity-50"
+          className="btn flex-1 bg-cobalt text-white py-3 text-xl"
         >
-          {idx + 1 === total ? "Finish" : "Next"}
+          {idx + 1 === total ? "Done!" : "Next →"}
         </button>
       </div>
     </div>
@@ -472,90 +552,74 @@ function Guessing({
 }) {
   const [drawings, setDrawings] = useState<DrawingSet>({});
 
-  // Load the drawer's images once (both players need them).
   useEffect(() => {
     fetchDrawings(code, state.drawer).then(setDrawings);
   }, [code, state.drawer]);
 
   const usedItems = new Set(state.challenges.map((c) => c.itemIndex));
   const active =
-    state.currentChallenge >= 0
-      ? state.challenges[state.currentChallenge]
-      : null;
+    state.currentChallenge >= 0 ? state.challenges[state.currentChallenge] : null;
   const awaitingAnswer = active && active.answeredTile === null;
   const remaining = state.drawOrder.length - state.challenges.length;
 
   return (
     <div className="mt-4 flex flex-col gap-4">
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-center">
+      <div className="sticker p-4 text-center">
         {isDrawer ? (
           awaitingAnswer ? (
             <>
-              <div className="text-xs uppercase tracking-wide text-gray-400">
-                Which drawing was
-              </div>
-              <div className="text-2xl font-black text-indigo-700 capitalize">
+              <Eyebrow>Which scribble was</Eyebrow>
+              <div className="font-display text-3xl text-vermilion capitalize leading-tight">
                 {state.items[active!.itemIndex]}?
               </div>
-              <div className="text-xs text-gray-500 mt-1">
-                Tap the matching scribble below.
-              </div>
+              <p className="font-body font-bold text-ink/55 text-sm mt-1">
+                Tap your matching masterpiece below.
+              </p>
             </>
           ) : (
-            <div className="text-gray-500">
-              Waiting for opponent to pick an object...
-            </div>
+            <p className="font-display text-xl text-ink/60 wobble">
+              Waiting for a challenge…
+            </p>
           )
         ) : awaitingAnswer ? (
-          <div className="text-gray-500">
+          <p className="font-body font-extrabold text-ink text-lg">
             You asked for{" "}
-            <span className="font-bold capitalize text-indigo-700">
+            <span className="font-display text-cobalt capitalize">
               {state.items[active!.itemIndex]}
             </span>
-            . Waiting for their answer...
-          </div>
+            . Can they find it?
+          </p>
         ) : (
           <>
-            <div className="text-xs uppercase tracking-wide text-gray-400">
-              Your turn to quiz
-            </div>
-            <div className="text-lg font-bold text-gray-900">
-              Tap an object below ({remaining} left)
+            <Eyebrow>Your turn to quiz</Eyebrow>
+            <div className="font-display text-2xl text-ink">
+              Name an object — {remaining} left
             </div>
           </>
         )}
       </div>
 
-      {/* The drawer's shuffled drawings — shown to BOTH players. */}
+      {/* The drawer's shuffled gallery — visible to BOTH players. */}
       <div className="grid grid-cols-4 gap-2">
         {state.shuffledTiles.map((itemIndex, tile) => {
           const img = drawings[itemIndex];
-          const answeredHere = state.challenges.some(
-            (c) => c.answeredTile === tile
-          );
+          const answeredHere = state.challenges.some((c) => c.answeredTile === tile);
           const canTap = isDrawer && awaitingAnswer && !answeredHere;
           return (
             <button
               key={tile}
               disabled={!canTap}
               onClick={() => canTap && send("answer", { tile })}
-              className={`aspect-square rounded-lg overflow-hidden border bg-white ${
-                answeredHere
-                  ? "border-gray-200 opacity-40"
-                  : canTap
-                  ? "border-indigo-300 active:scale-95"
-                  : "border-gray-200"
+              className={`aspect-square sticker-flat overflow-hidden bg-white transition-transform ${
+                answeredHere ? "opacity-30" : canTap ? "active:translate-y-0.5" : ""
               }`}
+              style={canTap ? { borderColor: "var(--cobalt)" } : undefined}
             >
               {img ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={img}
-                  alt="scribble"
-                  className="w-full h-full object-contain"
-                />
+                <img src={img} alt="scribble" className="w-full h-full object-contain" />
               ) : (
-                <div className="w-full h-full bg-gray-50" />
+                <div className="w-full h-full bg-paper-2" />
               )}
             </button>
           );
@@ -572,10 +636,10 @@ function Guessing({
                 key={i}
                 disabled={used}
                 onClick={() => send("pick", { itemIndex: i })}
-                className={`rounded-xl px-3 py-3 text-sm font-semibold border transition capitalize ${
+                className={`sticker-flat px-3 py-2.5 font-body font-extrabold text-sm capitalize transition-transform ${
                   used
-                    ? "bg-gray-100 text-gray-300 border-gray-100 line-through"
-                    : "bg-white text-gray-900 border-gray-200 active:scale-95"
+                    ? "opacity-30 line-through"
+                    : "bg-white active:translate-y-0.5"
                 }`}
               >
                 {label}
@@ -585,23 +649,28 @@ function Guessing({
         </div>
       )}
 
-      {/* Progress of challenges answered */}
-      <div className="flex flex-wrap gap-1 justify-center">
-        {state.challenges.map((c, i) => (
-          <span
-            key={i}
-            className={`w-6 h-6 rounded-md text-xs flex items-center justify-center font-bold ${
-              c.answeredTile === null
-                ? "bg-gray-200 text-gray-400"
-                : c.correct
-                ? "bg-green-500 text-white"
-                : "bg-red-400 text-white"
-            }`}
-          >
-            {c.answeredTile === null ? "?" : c.correct ? "✓" : "✗"}
-          </span>
-        ))}
-      </div>
+      {/* Scoreboard of challenges answered */}
+      {state.challenges.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 justify-center">
+          {state.challenges.map((c, i) => (
+            <span
+              key={i}
+              className="w-7 h-7 rounded-lg border-[2.5px] border-ink grid place-items-center font-mono font-bold text-sm text-white"
+              style={{
+                background:
+                  c.answeredTile === null
+                    ? "#fff"
+                    : c.correct
+                    ? "var(--mint)"
+                    : "var(--vermilion)",
+                color: c.answeredTile === null ? "var(--ink)" : "#fff",
+              }}
+            >
+              {c.answeredTile === null ? "?" : c.correct ? "✓" : "✗"}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -612,20 +681,23 @@ function RoundEnd({ state, send }: { state: GameState; send: SendFn }) {
   const total = state.challenges.length;
   const [busy, setBusy] = useState(false);
   const lastRound = state.round === 1;
+  const pct = total ? correct / total : 0;
+  const verdict =
+    pct >= 0.8 ? "Certified genius" : pct >= 0.5 ? "Not bad!" : "Total chaos";
 
   return (
-    <div className="mt-10 flex flex-col items-center gap-6 text-center">
-      <div className="text-5xl">🎯</div>
-      <div>
-        <h2 className="text-2xl font-black text-gray-900">Round complete</h2>
-        <p className="text-gray-600 mt-2">
-          <span className="font-bold">{drawerName}</span> identified{" "}
-          <span className="font-bold text-indigo-700">
-            {correct} / {total}
-          </span>{" "}
-          drawings correctly.
+    <div className="mt-8 flex flex-col items-center gap-6 text-center">
+      <div className="text-6xl pop-in">🎯</div>
+      <Panel tilt="r" className="w-full max-w-xs">
+        <Eyebrow>Round complete</Eyebrow>
+        <div className="font-display text-6xl text-cobalt leading-none mt-2">
+          {correct}
+          <span className="text-ink/30 text-4xl">/{total}</span>
+        </div>
+        <p className="font-body font-extrabold text-ink mt-2">
+          {drawerName} — {verdict}
         </p>
-      </div>
+      </Panel>
       <button
         disabled={busy}
         onClick={async () => {
@@ -636,9 +708,9 @@ function RoundEnd({ state, send }: { state: GameState; send: SendFn }) {
             setBusy(false);
           }
         }}
-        className="w-full max-w-xs rounded-xl bg-indigo-600 text-white py-4 text-lg font-bold active:scale-95 transition disabled:opacity-50"
+        className="btn w-full max-w-xs bg-sunflower py-4 text-xl"
       >
-        {lastRound ? "See final result" : "Next round (swap roles)"}
+        {lastRound ? "See who won" : "Swap roles →"}
       </button>
     </div>
   );
@@ -664,15 +736,16 @@ function GameOver({
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="mt-12 flex flex-col items-center gap-6 text-center">
-      <div className="text-6xl">{tie ? "🤝" : youWon ? "🏆" : "😅"}</div>
-      <h2 className="text-3xl font-black text-gray-900">
-        {tie ? "It's a tie!" : `${winner === "A" ? nameA : nameB} wins!`}
+    <div className="mt-8 flex flex-col items-center gap-6 text-center">
+      <div className="text-7xl pop-in">{tie ? "🤝" : youWon ? "🏆" : "😅"}</div>
+      <h2 className="font-display text-5xl leading-none" style={{ color: tie ? "var(--grape)" : SLOT_COLOR[winner] }}>
+        {tie ? "Dead heat!" : `${winner === "A" ? nameA : nameB} wins!`}
       </h2>
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 w-full max-w-xs">
-        <ScoreLine name={nameA} score={a} win={!tie && winner === "A"} />
-        <ScoreLine name={nameB} score={b} win={!tie && winner === "B"} />
-      </div>
+      <Panel className="w-full max-w-xs">
+        <ScoreLine name={nameA} score={a} color={SLOT_COLOR.A} win={!tie && winner === "A"} />
+        <div className="h-0.5 bg-ink/10 my-1" />
+        <ScoreLine name={nameB} score={b} color={SLOT_COLOR.B} win={!tie && winner === "B"} />
+      </Panel>
       {isHost ? (
         <button
           disabled={busy}
@@ -684,12 +757,14 @@ function GameOver({
               setBusy(false);
             }
           }}
-          className="w-full max-w-xs rounded-xl bg-indigo-600 text-white py-4 text-lg font-bold active:scale-95 transition disabled:opacity-50"
+          className="btn w-full max-w-xs bg-mint py-4 text-xl"
         >
-          Rematch
+          Run it back
         </button>
       ) : (
-        <p className="text-gray-500">Waiting for host to start a rematch...</p>
+        <p className="font-display text-lg text-ink/60 wobble">
+          Waiting for a rematch…
+        </p>
       )}
     </div>
   );
@@ -698,18 +773,22 @@ function GameOver({
 function ScoreLine({
   name,
   score,
+  color,
   win,
 }: {
   name: string;
   score: number;
+  color: string;
   win: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
-      <span className="font-semibold text-gray-900 flex items-center gap-1">
-        {win && "👑"} {name}
+    <div className="flex items-center justify-between py-1.5">
+      <span className="font-display text-xl text-ink flex items-center gap-1.5 truncate">
+        {win && "👑"}
+        <span className="w-3 h-3 rounded-full border-2 border-ink shrink-0" style={{ background: color }} />
+        <span className="truncate max-w-36">{name}</span>
       </span>
-      <span className="font-mono font-bold text-2xl text-indigo-700">
+      <span className="font-mono font-bold text-3xl" style={{ color }}>
         {score}
       </span>
     </div>
@@ -726,10 +805,12 @@ function Waiting({
   emoji: string;
 }) {
   return (
-    <div className="mt-20 flex flex-col items-center gap-4 text-center">
-      <div className="text-5xl animate-pulse">{emoji}</div>
-      <h2 className="text-xl font-bold text-gray-900">{title}</h2>
-      {subtitle && <p className="text-gray-500 max-w-xs">{subtitle}</p>}
+    <div className="mt-16 flex flex-col items-center gap-4 text-center">
+      <div className="text-6xl wobble">{emoji}</div>
+      <h2 className="font-display text-3xl text-ink leading-tight">{title}</h2>
+      {subtitle && (
+        <p className="font-body font-bold text-ink/55 max-w-xs">{subtitle}</p>
+      )}
     </div>
   );
 }

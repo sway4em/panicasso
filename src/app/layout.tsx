@@ -1,20 +1,29 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Lilita_One, Nunito, Space_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Display: fat cartoon poster face. Body: rounded + friendly. Data: arcade mono.
+const display = Lilita_One({
+  variable: "--font-display",
+  weight: "400",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const body = Nunito({
+  variable: "--font-body",
+  weight: ["400", "600", "700", "800", "900"],
+  subsets: ["latin"],
+});
+
+const mono = Space_Mono({
+  variable: "--font-mono",
+  weight: ["400", "700"],
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Panicasso",
-  description: "A fast-drawing memory duel for two.",
+  title: "Panicasso — draw fast, panic faster",
+  description: "A frantic head-to-head drawing duel for two. Sketch 16 lookalikes against the clock, then prove you know your own scribbles.",
 };
 
 export const viewport = {
@@ -22,7 +31,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#4f46e5",
+  themeColor: "#FF4D2E",
 };
 
 export default function RootLayout({
@@ -33,7 +42,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

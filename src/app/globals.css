@@ -1,19 +1,180 @@
 @import "tailwindcss";
 
+/* ===== Panicasso design system: poster-paint party game ===== */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #fcefd4; /* warm sketchbook */
+  --paper-2: #f7e4bd;
+  --ink: #16130f; /* every outline + stroke */
+  --cobalt: #2d5bff;
+  --vermilion: #ff4d2e;
+  --sunflower: #ffc93c;
+  --grape: #7b4dff;
+  --mint: #14c29a;
+
+  --font-display: var(--font-display), system-ui, sans-serif;
+  --font-body: var(--font-body), system-ui, sans-serif;
+  --font-mono: var(--font-mono), monospace;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-cobalt: var(--cobalt);
+  --color-vermilion: var(--vermilion);
+  --color-sunflower: var(--sunflower);
+  --color-grape: var(--grape);
+  --color-mint: var(--mint);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
 }
 
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+/* Faint hand-drawn dot grid over the paper. */
+body {
+  background-image: radial-gradient(
+    circle at center,
+    rgba(22, 19, 15, 0.07) 1.5px,
+    transparent 1.6px
+  );
+  background-size: 22px 22px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* --- Sticker card: thick ink outline + hard offset shadow --- */
+.sticker {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 5px 6px 0 0 var(--ink);
+}
+.sticker-flat {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+}
+
+/* Hand-placed rotations, cleared on focus-within so inputs sit straight. */
+.tilt-l {
+  transform: rotate(-1.4deg);
+}
+.tilt-r {
+  transform: rotate(1.2deg);
+}
+
+/* --- Chunky stamp button: presses physically into the page --- */
+.btn {
+  font-family: var(--font-display);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 4px 5px 0 0 var(--ink);
+  transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.1s ease;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+.btn:active:not(:disabled) {
+  transform: translate(4px, 5px);
+  box-shadow: 0 0 0 0 var(--ink);
+}
+.btn:disabled {
+  opacity: 0.45;
+  box-shadow: 2px 3px 0 0 var(--ink);
+}
+
+/* --- Inputs: inset, ink-outlined, straighten when focused --- */
+.field {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.field::placeholder {
+  color: rgba(22, 19, 15, 0.35);
+  font-weight: 600;
+}
+.field:focus {
+  outline: none;
+  box-shadow: 3px 4px 0 0 var(--cobalt);
+}
+
+/* --- Signature: the panic timer shake at the very end --- */
+@keyframes panic-shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  20% {
+    transform: translateX(-3px) rotate(-1.5deg);
+  }
+  40% {
+    transform: translateX(3px) rotate(1.5deg);
+  }
+  60% {
+    transform: translateX(-2px) rotate(-1deg);
+  }
+  80% {
+    transform: translateX(2px) rotate(1deg);
+  }
+}
+.panicking {
+  animation: panic-shake 0.35s ease-in-out infinite;
+}
+
+@keyframes pop-in {
+  0% {
+    transform: scale(0.8) rotate(-3deg);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+.pop-in {
+  animation: pop-in 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes wobble {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+.wobble {
+  animation: wobble 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panicking,
+  .pop-in,
+  .wobble {
+    animation: none;
+  }
+  .tilt-l,
+  .tilt-r {
+    transform: none;
+  }
+}
+
+/* Keyboard focus floor. */
+:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 2px;
 }

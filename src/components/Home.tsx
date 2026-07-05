@@ -18,7 +18,7 @@ export default function Home({
     setBusy(true);
     setError("");
     try {
-      const r = await createRoom(name || "Player 1");
+      const r = await createRoom(name.trim() || "Player 1");
       onJoined(r.code, r.slot, r.state);
     } catch (e) {
       setError((e as Error).message);
@@ -29,7 +29,7 @@ export default function Home({
 
   async function handleJoin() {
     if (!name.trim()) {
-      setError("Enter a username before joining");
+      setError("Add a name before you join");
       return;
     }
     setBusy(true);
@@ -45,14 +45,18 @@ export default function Home({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-center px-6 py-10 gap-8 bg-gradient-to-b from-indigo-50 to-white">
-      <div className="text-center">
-        <h1 className="text-5xl font-black tracking-tight text-indigo-900">
-          Panicasso
-        </h1>
-        <p className="mt-2 text-gray-500 max-w-xs">
-          Draw 16 lookalikes against the clock. Then prove you know which
-          panicked scribble was which.
+    <div className="min-h-dvh flex flex-col items-center justify-center px-5 py-10 gap-7">
+      {/* Hero: the loud poster wordmark, hand-placed on paper */}
+      <div className="text-center pop-in">
+        <div className="inline-block sticker tilt-l px-6 py-4 mb-4">
+          <h1 className="font-display text-5xl sm:text-6xl leading-none text-vermilion">
+            PANIC
+            <span className="text-cobalt">ASSO</span>
+          </h1>
+        </div>
+        <p className="font-body font-extrabold text-lg max-w-xs mx-auto text-ink">
+          Draw 16 lookalikes against a merciless clock. Then prove you can tell
+          your own panicked scribbles apart.
         </p>
       </div>
 
@@ -60,46 +64,54 @@ export default function Home({
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Your name"
+          placeholder="What should we call you?"
           maxLength={20}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3 text-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="field w-full px-4 py-3.5 text-lg"
         />
 
         <button
           onClick={handleCreate}
           disabled={busy}
-          className="w-full rounded-xl bg-indigo-600 text-white py-3 text-lg font-semibold active:scale-95 transition disabled:opacity-50"
+          className="btn w-full bg-sunflower py-4 text-2xl"
         >
-          Create a room
+          Start a game
         </button>
 
-        <div className="flex items-center gap-3 text-gray-400 text-sm">
-          <div className="h-px flex-1 bg-gray-200" />
-          or join
-          <div className="h-px flex-1 bg-gray-200" />
+        <div className="flex items-center gap-3 font-display text-ink/50 text-sm">
+          <div className="h-1 flex-1 rounded-full bg-ink/15" />
+          OR JUMP IN
+          <div className="h-1 flex-1 rounded-full bg-ink/15" />
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2.5">
           <input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="CODE"
             maxLength={4}
-            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-lg tracking-widest uppercase font-mono text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            inputMode="text"
+            autoCapitalize="characters"
+            className="field flex-1 px-4 py-3.5 text-2xl tracking-[0.3em] uppercase font-mono text-center"
           />
           <button
             onClick={handleJoin}
-            disabled={busy || code.length < 4 || !name.trim()}
-            className="rounded-xl bg-gray-900 text-white px-5 py-3 font-semibold active:scale-95 transition disabled:opacity-50"
+            disabled={busy || code.length < 4}
+            className="btn bg-mint px-6 text-xl"
           >
             Join
           </button>
         </div>
 
         {error && (
-          <p className="text-center text-red-600 text-sm">{error}</p>
+          <div className="sticker-flat bg-vermilion text-white font-extrabold text-center px-4 py-2.5">
+            {error}
+          </div>
         )}
       </div>
+
+      <p className="font-body font-bold text-ink/45 text-sm text-center max-w-xs">
+        Two players · two phones · one very short attention span
+      </p>
     </div>
   );
 }

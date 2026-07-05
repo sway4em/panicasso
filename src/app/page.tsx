@@ -49,8 +49,10 @@ export default function Page() {
 
   if (!ready) {
     return (
-      <div className="min-h-dvh flex items-center justify-center text-gray-400">
-        Loading...
+      <div className="min-h-dvh flex items-center justify-center">
+        <span className="font-display text-2xl text-ink/50 wobble">
+          Loading…
+        </span>
       </div>
     );
   }
@@ -65,9 +67,9 @@ export default function Page() {
             setSession(null);
             setInitial(null);
           }}
-          className="fixed bottom-3 right-3 text-xs text-gray-400 underline"
+          className="fixed bottom-3 right-3 font-body font-bold text-xs text-ink/40 underline decoration-2 underline-offset-2"
         >
-          Leave
+          Leave game
         </button>
       </div>
     );

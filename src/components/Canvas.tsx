@@ -94,8 +94,8 @@ const Canvas = forwardRef<CanvasHandle, { disabled?: boolean }>(
         onPointerUp={end}
         onPointerLeave={end}
         onPointerCancel={end}
-        className="w-full aspect-square touch-none rounded-2xl bg-white shadow-inner border border-gray-200 select-none"
-        style={{ touchAction: "none" }}
+        className="w-full aspect-square touch-none rounded-2xl bg-white border-[3px] border-ink select-none"
+        style={{ boxShadow: "5px 6px 0 0 var(--ink)", touchAction: "none" }}
       />
     );
   }
