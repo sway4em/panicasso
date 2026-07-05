@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Scribble Grid",
+  title: "Panicasso",
   description: "A fast-drawing memory duel for two.",
 };
 

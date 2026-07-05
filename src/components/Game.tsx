@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameState, PlayerSlot, DrawingSet } from "@/lib/types";
-import { MODES, getMode } from "@/lib/modes";
+import { MODES } from "@/lib/modes";
 import { action, fetchState, fetchDrawings } from "@/lib/client";
 import Canvas, { CanvasHandle } from "./Canvas";
+
+const ITEM_COUNT = 16;
 
 export default function Game({
   code,
@@ -16,8 +18,6 @@ export default function Game({
   initial: GameState;
 }) {
   const [state, setState] = useState<GameState>(initial);
-  const stateRef = useRef(state);
-  stateRef.current = state;
 
   // Poll the server for state updates ~ every second.
   useEffect(() => {
@@ -45,26 +45,28 @@ export default function Game({
   const isDrawer = state.drawer === slot;
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-indigo-50 to-white">
+    <div className="min-h-dvh bg-gradient-to-b from-indigo-50 to-white text-gray-900">
       <TopBar state={state} slot={slot} code={code} />
       <div className="max-w-md mx-auto px-4 pb-10">
         {state.phase === "lobby" && (
           <Lobby state={state} slot={slot} send={send} />
         )}
+        {state.phase === "compose" && (
+          <Compose state={state} isDrawer={isDrawer} send={send} />
+        )}
         {state.phase === "drawing" && (
-          <Drawing state={state} slot={slot} isDrawer={isDrawer} send={send} />
+          <Drawing state={state} isDrawer={isDrawer} send={send} />
         )}
         {state.phase === "guessing" && (
           <Guessing
             state={state}
-            slot={slot}
             code={code}
             isDrawer={isDrawer}
             send={send}
           />
         )}
         {state.phase === "roundEnd" && (
-          <RoundEnd state={state} slot={slot} send={send} />
+          <RoundEnd state={state} send={send} />
         )}
         {state.phase === "gameOver" && (
           <GameOver state={state} slot={slot} send={send} />
@@ -85,16 +87,11 @@ function TopBar({
   slot: PlayerSlot;
   code: string;
 }) {
-  const me = state.players[slot];
-  const mode = getMode(state.modeId);
   return (
     <div className="max-w-md mx-auto px-4 pt-4 flex items-center justify-between text-sm">
-      <div className="flex items-center gap-2">
-        <span className="font-mono font-bold text-indigo-700 bg-indigo-100 px-2 py-1 rounded-lg">
-          {code}
-        </span>
-        <span className="text-gray-400">{mode?.emoji}</span>
-      </div>
+      <span className="font-mono font-bold text-indigo-700 bg-indigo-100 px-2 py-1 rounded-lg">
+        {code}
+      </span>
       <div className="flex items-center gap-3">
         <ScorePill
           label={state.players.A?.name || "P1"}
@@ -150,7 +147,6 @@ function Lobby({
 }) {
   const isHost = slot === "A";
   const bothHere = !!state.players.A && !!state.players.B;
-  const mode = getMode(state.modeId)!;
   const [busy, setBusy] = useState(false);
 
   return (
@@ -165,33 +161,6 @@ function Lobby({
             with your partner so they can join.
           </p>
         )}
-      </div>
-
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-        <h2 className="font-bold text-lg mb-3 text-gray-900">Game mode</h2>
-        <div className="grid grid-cols-2 gap-2">
-          {MODES.map((m) => {
-            const selected = m.id === state.modeId;
-            return (
-              <button
-                key={m.id}
-                disabled={!isHost}
-                onClick={() => send("config", { modeId: m.id })}
-                className={`text-left rounded-xl p-3 border transition ${
-                  selected
-                    ? "border-indigo-500 bg-indigo-50"
-                    : "border-gray-200 bg-white"
-                } ${!isHost ? "opacity-70" : "active:scale-95"}`}
-              >
-                <div className="text-xl">{m.emoji}</div>
-                <div className="font-semibold text-sm text-gray-900">
-                  {m.name}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-xs text-gray-500">{mode.description}</p>
       </div>
 
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
@@ -217,6 +186,13 @@ function Lobby({
             {state.secondsPerItem}s
           </span>
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-sm text-gray-600">
+        <p className="font-semibold text-gray-900 mb-1">How a round works</p>
+        Each player secretly builds the <b>16 objects</b> for the other to draw
+        — so you never draw a list you&apos;ve seen. Player 1 draws first, so
+        Player 2 writes their list first.
       </div>
 
       {isHost ? (
@@ -256,17 +232,133 @@ function PlayerRow({ name, label }: { name?: string; label: string }) {
   );
 }
 
+// The non-drawer composes the 16 items the drawer must draw. They can type
+// their own or load one of the predefined template lists as a starting point.
+function Compose({
+  state,
+  isDrawer,
+  send,
+}: {
+  state: GameState;
+  isDrawer: boolean;
+  send: SendFn;
+}) {
+  const drawerName = state.players[state.drawer]?.name || "your opponent";
+  const [items, setItems] = useState<string[]>(() =>
+    Array.from({ length: ITEM_COUNT }, () => "")
+  );
+  const [busy, setBusy] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+
+  if (isDrawer) {
+    return (
+      <Waiting
+        title="Your list is being written"
+        subtitle="Your opponent is choosing the 16 objects you'll have to draw."
+        emoji="📝"
+      />
+    );
+  }
+
+  const filled = items.filter((s) => s.trim().length > 0).length;
+  const ready = filled >= ITEM_COUNT;
+
+  function setAt(i: number, val: string) {
+    setItems((prev) => {
+      const next = [...prev];
+      next[i] = val;
+      return next;
+    });
+  }
+
+  function loadTemplate(templateItems: string[]) {
+    setItems(templateItems.slice(0, ITEM_COUNT));
+    setShowTemplates(false);
+  }
+
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 text-center">
+        <div className="text-xs uppercase tracking-wide text-gray-400">
+          Build the list for
+        </div>
+        <div className="text-2xl font-black text-indigo-700">{drawerName}</div>
+        <p className="text-xs text-gray-500 mt-1">
+          Pick 16 similar objects so quick sketches are hard to tell apart.
+        </p>
+      </div>
+
+      <button
+        onClick={() => setShowTemplates((s) => !s)}
+        className="rounded-xl bg-white border border-gray-300 text-gray-800 py-3 font-semibold active:scale-95 transition"
+      >
+        {showTemplates ? "Hide templates" : "Load a template list"}
+      </button>
+
+      {showTemplates && (
+        <div className="grid grid-cols-2 gap-2">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => loadTemplate(m.items)}
+              className="text-left rounded-xl p-3 border border-gray-200 bg-white active:scale-95 transition"
+            >
+              <div className="text-xl">{m.emoji}</div>
+              <div className="font-semibold text-sm text-gray-900">
+                {m.name}
+              </div>
+              <div className="text-[11px] text-gray-400 truncate">
+                {m.items.slice(0, 3).join(", ")}...
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        {items.map((val, i) => (
+          <div key={i} className="flex items-center gap-1">
+            <span className="text-xs text-gray-300 w-5 text-right font-mono">
+              {i + 1}
+            </span>
+            <input
+              value={val}
+              onChange={(e) => setAt(i, e.target.value)}
+              placeholder="object"
+              maxLength={40}
+              className="w-full rounded-lg border border-gray-300 px-2 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+          </div>
+        ))}
+      </div>
+
+      <button
+        disabled={!ready || busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await send("submitList", { items });
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="w-full rounded-xl bg-indigo-600 text-white py-4 text-lg font-bold active:scale-95 transition disabled:opacity-40"
+      >
+        {ready ? "Send list & start their turn" : `Fill all 16 (${filled}/16)`}
+      </button>
+    </div>
+  );
+}
+
 function Drawing({
   state,
   isDrawer,
   send,
 }: {
   state: GameState;
-  slot: PlayerSlot;
   isDrawer: boolean;
   send: SendFn;
 }) {
-  const mode = getMode(state.modeId)!;
   const total = state.drawOrder.length;
   const idx = state.drawnCount; // current item to draw (0-indexed)
   const canvasRef = useRef<CanvasHandle>(null);
@@ -342,7 +434,7 @@ function Drawing({
           Draw this
         </div>
         <div className="text-3xl font-black text-gray-900 capitalize">
-          {mode.items[currentItemIndex]}
+          {state.items[currentItemIndex]}
         </div>
       </div>
 
@@ -374,12 +466,10 @@ function Guessing({
   send,
 }: {
   state: GameState;
-  slot: PlayerSlot;
   code: string;
   isDrawer: boolean;
   send: SendFn;
 }) {
-  const mode = getMode(state.modeId)!;
   const [drawings, setDrawings] = useState<DrawingSet>({});
 
   // Load the drawer's images once (both players need them).
@@ -393,7 +483,6 @@ function Guessing({
       ? state.challenges[state.currentChallenge]
       : null;
   const awaitingAnswer = active && active.answeredTile === null;
-
   const remaining = state.drawOrder.length - state.challenges.length;
 
   return (
@@ -406,7 +495,7 @@ function Guessing({
                 Which drawing was
               </div>
               <div className="text-2xl font-black text-indigo-700 capitalize">
-                {mode.items[active!.itemIndex]}?
+                {state.items[active!.itemIndex]}?
               </div>
               <div className="text-xs text-gray-500 mt-1">
                 Tap the matching scribble below.
@@ -421,7 +510,7 @@ function Guessing({
           <div className="text-gray-500">
             You asked for{" "}
             <span className="font-bold capitalize text-indigo-700">
-              {mode.items[active!.itemIndex]}
+              {state.items[active!.itemIndex]}
             </span>
             . Waiting for their answer...
           </div>
@@ -431,16 +520,52 @@ function Guessing({
               Your turn to quiz
             </div>
             <div className="text-lg font-bold text-gray-900">
-              Pick an object ({remaining} left)
+              Tap an object below ({remaining} left)
             </div>
           </>
         )}
       </div>
 
+      {/* The drawer's shuffled drawings — shown to BOTH players. */}
+      <div className="grid grid-cols-4 gap-2">
+        {state.shuffledTiles.map((itemIndex, tile) => {
+          const img = drawings[itemIndex];
+          const answeredHere = state.challenges.some(
+            (c) => c.answeredTile === tile
+          );
+          const canTap = isDrawer && awaitingAnswer && !answeredHere;
+          return (
+            <button
+              key={tile}
+              disabled={!canTap}
+              onClick={() => canTap && send("answer", { tile })}
+              className={`aspect-square rounded-lg overflow-hidden border bg-white ${
+                answeredHere
+                  ? "border-gray-200 opacity-40"
+                  : canTap
+                  ? "border-indigo-300 active:scale-95"
+                  : "border-gray-200"
+              }`}
+            >
+              {img ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={img}
+                  alt="scribble"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-gray-50" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Picker's object list */}
       {!isDrawer && !awaitingAnswer && (
         <div className="grid grid-cols-2 gap-2">
-          {mode.items.slice(0, state.drawOrder.length).map((label, i) => {
+          {state.items.slice(0, state.drawOrder.length).map((label, i) => {
             const used = usedItems.has(i);
             return (
               <button
@@ -454,43 +579,6 @@ function Guessing({
                 }`}
               >
                 {label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Drawer's shuffled grid of their own drawings */}
-      {isDrawer && (
-        <div className="grid grid-cols-4 gap-2">
-          {state.shuffledTiles.map((itemIndex, tile) => {
-            const img = drawings[itemIndex];
-            const answeredHere = state.challenges.some(
-              (c) => c.answeredTile === tile
-            );
-            return (
-              <button
-                key={tile}
-                disabled={!awaitingAnswer || answeredHere}
-                onClick={() => send("answer", { tile })}
-                className={`aspect-square rounded-lg overflow-hidden border bg-white ${
-                  answeredHere
-                    ? "border-gray-200 opacity-40"
-                    : awaitingAnswer
-                    ? "border-indigo-300 active:scale-95"
-                    : "border-gray-200"
-                }`}
-              >
-                {img ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={img}
-                    alt="scribble"
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gray-50" />
-                )}
               </button>
             );
           })}
@@ -518,14 +606,7 @@ function Guessing({
   );
 }
 
-function RoundEnd({
-  state,
-  send,
-}: {
-  state: GameState;
-  slot: PlayerSlot;
-  send: SendFn;
-}) {
+function RoundEnd({ state, send }: { state: GameState; send: SendFn }) {
   const drawerName = state.players[state.drawer]?.name || "Drawer";
   const correct = state.challenges.filter((c) => c.correct).length;
   const total = state.challenges.length;
@@ -648,7 +729,7 @@ function Waiting({
     <div className="mt-20 flex flex-col items-center gap-4 text-center">
       <div className="text-5xl animate-pulse">{emoji}</div>
       <h2 className="text-xl font-bold text-gray-900">{title}</h2>
-      {subtitle && <p className="text-gray-500">{subtitle}</p>}
+      {subtitle && <p className="text-gray-500 max-w-xs">{subtitle}</p>}
     </div>
   );
 }

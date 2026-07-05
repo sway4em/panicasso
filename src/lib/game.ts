@@ -1,5 +1,4 @@
 import type { GameState, PlayerSlot } from "./types";
-import { getMode } from "./modes";
 
 export const ITEM_COUNT = 16;
 
@@ -33,11 +32,11 @@ export function newGame(code: string): GameState {
     createdAt: now,
     updatedAt: now,
     phase: "lobby",
-    modeId: "round",
     secondsPerItem: 5,
     players: { A: null, B: null },
     drawer: "A",
     round: 0,
+    items: [],
     drawOrder: [],
     drawnCount: 0,
     shuffledTiles: [],
@@ -55,11 +54,21 @@ export function bothPresent(state: GameState): boolean {
   return !!state.players.A && !!state.players.B;
 }
 
-// Prepare a fresh drawing round for the current drawer.
-export function beginDrawing(state: GameState): void {
-  const mode = getMode(state.modeId);
-  const count = mode ? Math.min(ITEM_COUNT, mode.items.length) : ITEM_COUNT;
-  state.drawOrder = shuffle(range(count));
+// Begin the compose phase: the non-drawer will build the drawer's 16 items.
+export function beginCompose(state: GameState): void {
+  state.items = [];
+  state.drawOrder = [];
+  state.drawnCount = 0;
+  state.shuffledTiles = [];
+  state.challenges = [];
+  state.currentChallenge = -1;
+  state.phase = "compose";
+}
+
+// Lock in the composed items and start the drawing phase for the drawer.
+export function beginDrawing(state: GameState, items: string[]): void {
+  state.items = items.slice(0, ITEM_COUNT);
+  state.drawOrder = shuffle(range(state.items.length));
   state.drawnCount = 0;
   state.shuffledTiles = [];
   state.challenges = [];
@@ -91,7 +100,7 @@ export function advanceRound(state: GameState): void {
   if (state.round === 0) {
     state.round = 1;
     state.drawer = other(state.drawer);
-    beginDrawing(state);
+    beginCompose(state);
   } else {
     state.phase = "gameOver";
   }

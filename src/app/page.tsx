@@ -8,7 +8,7 @@ import type { GameState, PlayerSlot } from "@/lib/types";
 
 type Session = { code: string; slot: PlayerSlot };
 
-const KEY = "scribble-grid-session";
+const KEY = "panicasso-session";
 
 export default function Page() {
   const [session, setSession] = useState<Session | null>(null);

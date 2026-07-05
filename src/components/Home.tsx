@@ -43,12 +43,12 @@ export default function Home({
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center px-6 py-10 gap-8 bg-gradient-to-b from-indigo-50 to-white">
       <div className="text-center">
-        <h1 className="text-4xl font-black tracking-tight text-indigo-900">
-          Scribble Grid
+        <h1 className="text-5xl font-black tracking-tight text-indigo-900">
+          Panicasso
         </h1>
         <p className="mt-2 text-gray-500 max-w-xs">
           Draw 16 lookalikes against the clock. Then prove you know which
-          scribble was which.
+          panicked scribble was which.
         </p>
       </div>
 
@@ -58,7 +58,7 @@ export default function Home({
           onChange={(e) => setName(e.target.value)}
           placeholder="Your name"
           maxLength={20}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          className="w-full rounded-xl border border-gray-300 px-4 py-3 text-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
         />
 
         <button
@@ -81,7 +81,7 @@ export default function Home({
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="CODE"
             maxLength={4}
-            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-lg tracking-widest uppercase font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-lg tracking-widest uppercase font-mono text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-400"
           />
           <button
             onClick={handleJoin}

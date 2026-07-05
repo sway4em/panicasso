@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getState, setState, saveDrawing, clearDrawings } from "@/lib/redis";
 import {
+  beginCompose,
   beginDrawing,
   beginGuessing,
   advanceRound,
   allChallengesDone,
+  ITEM_COUNT,
 } from "@/lib/game";
-import { getMode } from "@/lib/modes";
 import type { PlayerSlot } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -16,12 +17,21 @@ type Body = {
   slot?: PlayerSlot;
   action?: string;
   // action-specific payloads
-  modeId?: string;
   secondsPerItem?: number;
+  items?: string[]; // the 16 items composed for the drawer
   itemIndex?: number;
   dataUrl?: string;
   tile?: number; // tile position tapped during guessing
 };
+
+// Clean up a submitted item list: trim, drop blanks, cap length, take 16.
+function sanitizeItems(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((s) => String(s ?? "").trim().slice(0, 40))
+    .filter((s) => s.length > 0)
+    .slice(0, ITEM_COUNT);
+}
 
 function bad(msg: string, status = 400) {
   return NextResponse.json({ error: msg }, { status });
@@ -44,7 +54,6 @@ export async function POST(req: NextRequest) {
     case "config": {
       // Only the host (A) configures, only in lobby.
       if (slot !== "A" || state.phase !== "lobby") return bad("Not allowed");
-      if (body.modeId && getMode(body.modeId)) state.modeId = body.modeId;
       if (typeof body.secondsPerItem === "number") {
         state.secondsPerItem = Math.max(
           1,
@@ -56,6 +65,7 @@ export async function POST(req: NextRequest) {
 
     case "start": {
       // Host starts the game from the lobby once both players are present.
+      // Player A draws first, so player B composes A's list first.
       if (slot !== "A" || state.phase !== "lobby") return bad("Not allowed");
       if (!state.players.A || !state.players.B) return bad("Need 2 players");
       state.round = 0;
@@ -63,7 +73,20 @@ export async function POST(req: NextRequest) {
       state.scores = { A: 0, B: 0 };
       await clearDrawings(code, "A");
       await clearDrawings(code, "B");
-      beginDrawing(state);
+      beginCompose(state);
+      break;
+    }
+
+    case "submitList": {
+      // The NON-drawer submits the 16 items the drawer must draw.
+      if (slot === state.drawer || state.phase !== "compose") {
+        return bad("Not allowed");
+      }
+      const items = sanitizeItems(body.items);
+      if (items.length < ITEM_COUNT) {
+        return bad(`Need ${ITEM_COUNT} items`);
+      }
+      beginDrawing(state, items);
       break;
     }
 
@@ -151,6 +174,7 @@ export async function POST(req: NextRequest) {
       state.round = 0;
       state.drawer = "A";
       state.scores = { A: 0, B: 0 };
+      state.items = [];
       state.drawOrder = [];
       state.drawnCount = 0;
       state.shuffledTiles = [];

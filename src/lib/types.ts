@@ -2,6 +2,7 @@
 
 export type Phase =
   | "lobby" // waiting for second player + config
+  | "compose" // the non-drawer builds the 16-item list for the drawer
   | "drawing" // current drawer is drawing all 16 items
   | "guessing" // picker asks, drawer identifies
   | "roundEnd" // show result of the round, ready for next
@@ -29,7 +30,6 @@ export type GameState = {
   createdAt: number;
   updatedAt: number;
   phase: Phase;
-  modeId: string;
   secondsPerItem: number;
   players: Record<PlayerSlot, Player | null>;
 
@@ -38,8 +38,12 @@ export type GameState = {
   // how many rounds have been completed (each player draws once => 2 rounds)
   round: number; // 0-indexed, 0 or 1
 
+  // The 16 items the current drawer must draw this round, composed by the
+  // OTHER player during the compose phase (custom text or a template).
+  items: string[];
+
   // Drawing progress for the current round.
-  // The order the objects are shown to the drawer (indexes into mode.items).
+  // The order the objects are shown to the drawer (indexes into items).
   drawOrder: number[];
   // How many drawings the current drawer has submitted so far.
   drawnCount: number;
