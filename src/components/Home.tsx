@@ -28,10 +28,14 @@ export default function Home({
   }
 
   async function handleJoin() {
+    if (!name.trim()) {
+      setError("Enter a username before joining");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const r = await joinRoom(code, name || "Player 2");
+      const r = await joinRoom(code, name.trim());
       onJoined(r.code, r.slot, r.state);
     } catch (e) {
       setError((e as Error).message);
@@ -85,7 +89,7 @@ export default function Home({
           />
           <button
             onClick={handleJoin}
-            disabled={busy || code.length < 4}
+            disabled={busy || code.length < 4 || !name.trim()}
             className="rounded-xl bg-gray-900 text-white px-5 py-3 font-semibold active:scale-95 transition disabled:opacity-50"
           >
             Join
