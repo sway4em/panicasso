@@ -34,3 +34,5 @@ npm run dev
 ## Deploy
 
 Push to a Vercel project and add the **Upstash Redis** integration from the Marketplace — it sets `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` automatically.
+
+<!-- deployed via Vercel Git integration -->
