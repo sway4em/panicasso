@@ -61,7 +61,7 @@ export default function Game({
           <Compose state={state} isDrawer={isDrawer} send={send} />
         )}
         {state.phase === "drawing" && (
-          <Drawing state={state} isDrawer={isDrawer} send={send} />
+          <Drawing state={state} code={code} isDrawer={isDrawer} send={send} />
         )}
         {state.phase === "guessing" && (
           <Guessing state={state} code={code} isDrawer={isDrawer} send={send} />
@@ -423,12 +423,85 @@ function Compose({
   );
 }
 
+// The non-drawer watches the gallery fill in near-real-time as their rival
+// submits each scribble — so they're never just staring at a spinner.
+function Spectator({
+  state,
+  code,
+  total,
+}: {
+  state: GameState;
+  code: string;
+  total: number;
+}) {
+  const [drawings, setDrawings] = useState<DrawingSet>({});
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      const d = await fetchDrawings(code, state.drawer);
+      if (alive) setDrawings(d);
+    };
+    tick();
+    const id = setInterval(tick, 1200);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [code, state.drawer]);
+
+  const done = state.drawnCount;
+  return (
+    <div className="mt-4 flex flex-col gap-4">
+      <div className="sticker p-4 text-center">
+        <Eyebrow>They&apos;re drawing — watch it happen</Eyebrow>
+        <div className="font-display text-3xl text-cobalt mt-1">
+          {done} <span className="text-ink/30">/ {total}</span> done
+        </div>
+        <p className="font-body font-bold text-ink/55 text-sm mt-1">
+          You won&apos;t see which is which — that&apos;s the point. Just enjoy
+          the chaos.
+        </p>
+      </div>
+      <div className="grid grid-cols-4 gap-2">
+        {Array.from({ length: total }, (_, i) => {
+          // Reveal in submission order, but hide the labels/order meaning.
+          const itemIndex = state.drawOrder[i];
+          const img = i < done ? drawings[itemIndex] : undefined;
+          return (
+            <div
+              key={i}
+              className={`aspect-square sticker-flat overflow-hidden ${
+                img ? "bg-white pop-in" : "bg-paper-2"
+              }`}
+            >
+              {img ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={img}
+                  alt="scribble"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full grid place-items-center font-mono text-ink/25 text-lg">
+                  {i === done ? "✏️" : ""}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Drawing({
   state,
+  code,
   isDrawer,
   send,
 }: {
   state: GameState;
+  code: string;
   isDrawer: boolean;
   send: SendFn;
 }) {
@@ -472,13 +545,7 @@ function Drawing({
   }, [idx, isDrawer, state.secondsPerItem]);
 
   if (!isDrawer) {
-    return (
-      <Waiting
-        title="They're drawing furiously"
-        subtitle={`${state.drawnCount} of ${total} scribbles done. No peeking allowed anyway.`}
-        emoji="✏️"
-      />
-    );
+    return <Spectator state={state} code={code} total={total} />;
   }
 
   const frac = timeLeft / state.secondsPerItem;

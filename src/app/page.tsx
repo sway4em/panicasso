@@ -61,19 +61,52 @@ export default function Page() {
     return (
       <div>
         <Game code={session.code} slot={session.slot} initial={initial} />
-        <button
-          onClick={() => {
+        <LeaveButton
+          onLeave={() => {
             localStorage.removeItem(KEY);
             setSession(null);
             setInitial(null);
           }}
-          className="fixed bottom-3 right-3 font-body font-bold text-xs text-ink/40 underline decoration-2 underline-offset-2"
-        >
-          Leave game
-        </button>
+        />
       </div>
     );
   }
 
   return <Home onJoined={onJoined} />;
+}
+
+// Confirms before leaving so an accidental tap doesn't drop you from the game.
+function LeaveButton({ onLeave }: { onLeave: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+
+  if (confirming) {
+    return (
+      <div className="fixed bottom-4 inset-x-4 max-w-md mx-auto sticker bg-white p-3 flex items-center gap-2 pop-in z-50">
+        <span className="font-body font-extrabold text-sm text-ink flex-1">
+          Leave this game?
+        </span>
+        <button
+          onClick={() => setConfirming(false)}
+          className="btn bg-white px-4 py-2 text-base"
+        >
+          Stay
+        </button>
+        <button
+          onClick={onLeave}
+          className="btn bg-vermilion text-white px-4 py-2 text-base"
+        >
+          Leave
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="fixed bottom-4 right-4 sticker-flat bg-white px-4 py-2 font-display text-base text-ink z-50"
+    >
+      Leave
+    </button>
+  );
 }
